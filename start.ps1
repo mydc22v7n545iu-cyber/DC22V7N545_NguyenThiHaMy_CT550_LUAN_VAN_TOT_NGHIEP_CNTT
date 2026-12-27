@@ -12,6 +12,8 @@ $python = '.\.venv\Scripts\python.exe'
 $env:PYTHONIOENCODING = 'utf-8'
 
 function Get-PythonLauncher {
+    # py.exe writes to stderr when a version is missing; under 'Stop' Windows PowerShell 5.1 turns that into a fatal error.
+    $ErrorActionPreference = 'Continue'
     if (Get-Command py -ErrorAction SilentlyContinue) {
         foreach ($version in '3.13', '3.12', '3.11') {
             & py "-$version" --version *> $null

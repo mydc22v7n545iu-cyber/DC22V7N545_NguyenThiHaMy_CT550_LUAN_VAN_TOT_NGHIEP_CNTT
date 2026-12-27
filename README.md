@@ -4,23 +4,30 @@ Website thời trang **giao diện tiếng Việt**, FastAPI + React/TypeScript 
 
 ## Chạy trên Windows
 
-Yêu cầu **Python 3.11 trở lên** (khuyến nghị **3.13**; nếu máy có nhiều phiên bản, dùng `py -3.13`). `start.ps1` tự chọn bản mới nhất có sẵn.
+Yêu cầu **Python 3.11 trở lên** (khuyến nghị **3.13**) và có mạng ở lần chạy đầu để tải thư viện. Không cần cài PostgreSQL: `.env.example` mặc định dùng SQLite. Giải nén vào nơi có đường dẫn ngắn như `D:\`; đường dẫn thư mục dự án dài quá khoảng 100 ký tự thì Windows không cài được thư viện `torch`.
+
+Mở PowerShell và chạy:
 
 ```powershell
 cd D:\DC22V7N545_NguyenThiHaMy_LUAN_VAN   # thư mục chứa dự án (đổi theo nơi giải nén)
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+`start.ps1` tự chọn Python (3.13, 3.12 rồi 3.11), tạo `backend/.venv`, cài thư viện, tạo `.env` từ `.env.example`, tạo dữ liệu mẫu rồi chạy web ở cổng 8010. Lần đầu mất vài phút, các lần sau chỉ vài giây. Tham số `-ExecutionPolicy Bypass` cần khi Windows chặn chạy script.
+
+Tìm bằng ảnh cần tạo đặc trưng CLIP một lần, mất vài phút: xem [CLIP thật và chuẩn bị mô hình](#clip-thật-và-chuẩn-bị-mô-hình).
+
+Hoặc chạy từng bước:
+
+```powershell
+cd D:\DC22V7N545_NguyenThiHaMy_LUAN_VAN
 Copy-Item .env.example .env               # .env nằm ở gốc dự án
 cd backend                                # mã Python nằm trong backend/
-py -3.13 -m venv .venv
+py -3.13 -m venv .venv                    # đổi 3.13 theo bản Python đã cài (py -0 để xem)
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/init_db.py
 .\.venv\Scripts\python.exe scripts/seed_data.py
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
-```
-
-Với môi trường đã cài sẵn, chỉ cần:
-
-```powershell
-.\start.ps1
 ```
 
 Mã Python (FastAPI) nằm trong `backend/`, giao diện React trong `frontend/`, `.env` ở gốc dự án. Các lệnh `.\.venv\Scripts\python.exe …` và `python scripts/…` trong tài liệu này chạy trong `backend/`; đường dẫn `app/…`, `scripts/…`, `tests/…`, `data/…`, `artifacts/…` tính từ `backend/`. `start.ps1` chạy từ gốc dự án.
@@ -51,7 +58,7 @@ HỲ.MA có bản demo tại [hyma-demo.onrender.com](https://hyma-demo.onrender
 
 - **Docker** (cần Docker Desktop; đã chạy thử 05/12/2026 với Docker 29.10 / Compose 5.8: build, khởi động trên volume trống và trên volume đã có dữ liệu, kiểm tra API và trình duyệt): `POSTGRES_PASSWORD=... docker compose up --build` rồi mở <http://localhost:8010>. Image dùng PyTorch bản CPU; `data/` và ảnh upload nằm trong volume. Embedding CLIP chưa có sẵn trong image, hãy tạo ở trang quản trị **Gợi ý & mô hình AI**.
 - **CI**: `.github/workflows/ci.yml` chạy lint (ruff, oxlint), `pytest` trên SQLite và PostgreSQL, kiểm tra migration khớp model (`alembic check`), build giao diện, kiểm thử trình duyệt đầu-cuối và `node --check` cho JS khi push. Ngày 05/12/2026 đã chạy đủ các bước này trên máy (PostgreSQL 17 trong container, Python 3.13 trong image Docker); GitHub Actions xanh từ commit 492dfb3 (05/12/2026), lần đầu sau hai lần đỏ ở bước pytest trên Python 3.13. Muốn tự chạy phần PostgreSQL: `docker run -d --name hyma-ci-pg -e POSTGRES_USER=hyma -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=hyma_test -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data postgres:17`, rồi đặt `TEST_DATABASE_URL=postgresql+psycopg://hyma:ci-only@127.0.0.1:55432/hyma_test`.
-- **Cơ sở dữ liệu**: PostgreSQL 17, xem và truy vấn bằng pgAdmin 4. Tạo role `hyma` và database `hyma` (UTF-8, ICU `vi-VN`), rồi đặt trong `.env`: `DATABASE_URL=postgresql+psycopg://hyma:MAT_KHAU@127.0.0.1:5432/hyma`. Chuyển từ file SQLite cũ một lần: tắt server, chạy `.\.venv\Scripts\python.exe scripts/migrate_sqlite_to_postgres.py` trước khi chạy `start.ps1` (script mở SQLite chỉ đọc, từ chối database đích đã có dữ liệu, đối chiếu rồi mới commit). Vẫn chạy được không cần máy chủ bằng `DATABASE_URL=sqlite:///./data/hyma.db`.
+- **Cơ sở dữ liệu**: PostgreSQL 17, xem và truy vấn bằng pgAdmin 4. Tạo role `hyma` và database `hyma` (UTF-8, ICU `vi-VN`), rồi đặt trong `.env`: `DATABASE_URL=postgresql+psycopg://hyma:MAT_KHAU@127.0.0.1:5432/hyma`. Chuyển từ file SQLite cũ một lần: tắt server, chạy `.\.venv\Scripts\python.exe scripts/migrate_sqlite_to_postgres.py` trước khi chạy `start.ps1` (script mở SQLite chỉ đọc, từ chối database đích đã có dữ liệu, đối chiếu rồi mới commit). Không có máy chủ PostgreSQL thì giữ mặc định của `.env.example`: `DATABASE_URL=sqlite:///./data/hyma.db`.
 - **Migration**: schema do `app/core/migrations.py::upgrade_database()` quản lý (tạo bảng, ALTER cũ, rồi Alembic). Khi sửa model, tạo revision: `.\.venv\Scripts\python.exe -m alembic revision --autogenerate -m "mô tả"`, xem lại file trong `db_migrations/versions/` (phải idempotent), rồi chạy lại server hoặc `scripts/init_db.py`. DB cũ chưa có bảng `alembic_version` được nhận tự động; sao lưu `data/hyma.db` trước khi nâng cấp.
 - Phát triển: `pip install -r requirements-dev.txt` (kèm `httpx2` cho TestClient của Starlette).
 
